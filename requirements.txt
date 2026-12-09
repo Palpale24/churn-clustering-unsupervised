@@ -1,0 +1,10 @@
+# Versi dikunci persis seperti yang dipakai saat notebook dieksekusi.
+# Tujuannya supaya model .joblib bisa dibuka tanpa peringatan
+# InconsistentVersionWarning, dan hasil cluster bisa direproduksi.
+pandas==3.0.5
+numpy==2.5.3
+matplotlib==3.11.2
+seaborn==0.13.2
+scikit-learn==1.9.1
+joblib==1.6.0
+streamlit==1.65.0

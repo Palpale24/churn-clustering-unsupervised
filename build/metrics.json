@@ -1,0 +1,59 @@
+{
+  "n_pelanggan": 7043,
+  "churn_rate": 0.2654,
+  "cluster": {
+    "k": 4,
+    "silhouette": 0.3714865026829733,
+    "davies_bouldin": 0.9237675883063933,
+    "calinski_harabasz": 6085.884946769687,
+    "ari_churn": 0.017097136765775876,
+    "ari_tanpa_total": 0.829570323383017,
+    "pca_variance": 0.8991915794401669
+  },
+  "segmen": {
+    "Premium Setia": {
+      "jumlah": 1701,
+      "porsi_pelanggan": 0.2415,
+      "churn_n": 199,
+      "churn_rate": 0.117,
+      "porsi_churn": 0.1065,
+      "tenure": 61.55,
+      "monthly": 92.55,
+      "total": 5692.47,
+      "layanan": 5.95
+    },
+    "Baru Rentan": {
+      "jumlah": 2063,
+      "porsi_pelanggan": 0.2929,
+      "churn_n": 772,
+      "churn_rate": 0.3742,
+      "porsi_churn": 0.4131,
+      "tenure": 8.75,
+      "monthly": 43.93,
+      "total": 347.08,
+      "layanan": 1.51
+    },
+    "Hemat Setia": {
+      "jumlah": 1155,
+      "porsi_pelanggan": 0.164,
+      "churn_n": 24,
+      "churn_rate": 0.0208,
+      "porsi_churn": 0.0128,
+      "tenure": 46.83,
+      "monthly": 28.35,
+      "total": 1340.48,
+      "layanan": 1.74
+    },
+    "Boros Bulanan": {
+      "jumlah": 2124,
+      "porsi_pelanggan": 0.3016,
+      "churn_n": 874,
+      "churn_rate": 0.4115,
+      "porsi_churn": 0.4676,
+      "tenure": 24.08,
+      "monthly": 82.55,
+      "total": 1934.56,
+      "layanan": 3.98
+    }
+  }
+}
