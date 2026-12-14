@@ -7,4 +7,10 @@ textColor = "#1f2937"
 font = "sans serif"
 
 [server]
-headless = false
+# Wajib true untuk deploy: dengan false, Streamlit berhenti di prompt
+# "Welcome to Streamlit! enter your email" dan container Cloud tidak
+# pernah membuka port 8501 (healthz: connection refused).
+headless = true
+
+[browser]
+gatherUsageStats = false
