@@ -69,7 +69,7 @@ alasan bisnis ditulis eksplisit di notebook 05 dan README.
 **2. DBSCAN tidak cocok.**
 Dengan `eps` 0,5–0,9, DBSCAN menghasilkan 3–4 cluster tetapi menandai 4–329 pelanggan
 sebagai noise, dengan silhouette 0,21–0,27. Data tersebar merata, tidak ada "pulau"
-kepadatan yang tegas. K-Means tetap pilihan terbaik (0,372, tanpa noise).
+kepadatan yang tegas. K-Means tetap pilihan terbaik (0,371, tanpa noise).
 
 **3. `TotalCharges` tumpang tindih dengan `tenure`.**
 Korelasi 0,83. Diuji ulang dengan 4 fitur (tanpa `TotalCharges`): ARI 0,83 dan churn
@@ -151,8 +151,15 @@ k (elbow + silhouette + stabilitas antar seed), dan daftar keterbatasan.
 
 Semua grafik dipindah ke `app/charts.py` (tanpa import streamlit) supaya bisa
 dirender ke PNG dan diperiksa terpisah dari server. Angka memakai format
-Indonesia; setiap grafik memakai `layout="constrained"` agar label tidak
-terpotong.
+Indonesia; label sumbu diberi `automargin` agar tidak terpotong.
+
+**Migrasi ke Plotly (14 Des 2026).** Semua grafik kini interaktif: hover berisi
+angka lengkap, klik legenda menyembunyikan segmen, dan area bisa di-zoom. Dua
+tambahan dari interaktivitas: tombol "ukuran lingkaran" di peta risiko (jumlah
+churner vs porsi nilai tagihan) dan selectbox fitur pada boxplot. Ukuran bubble
+memakai akar kuadrat — versi awal membuat segmen 55% nilai jadi lingkaran yang
+menutupi seluruh plot. Nama segmen dipindah ke luar lingkaran karena dua segmen
+berisiko memang berpusat berdekatan dan saling menimpa.
 
 Verifikasi: `AppTest` 0 exception (termasuk klik tombol dan input ekstrem
 tenure 0 / $130 / 8 layanan yang memunculkan peringatan "tidak mirip segmen

@@ -108,16 +108,17 @@ Isi dashboard, berurutan sesuai alur berpikir audiens non-teknis:
 | **Data** | grid data + unduh CSV |
 
 Semua grafik dibuat di `app/charts.py` (tanpa Streamlit) supaya bisa dirender
-dan diuji terpisah.
+dan diuji terpisah. Grafik memakai **Plotly**, jadi bisa di-hover (angka detail),
+di-zoom, dan difilter dengan klik legenda — tanpa menjalankan ulang model.
 
 ## Keputusan penting (kenapa begitu)
 
 - **Label `Churn` tidak dipakai membentuk cluster.** Ia dibaca hanya setelah segmen
   jadi, untuk validasi. Ini yang membedakan project ini dari supervised.
-- **`k = 4`, walaupun silhouette `k = 2` lebih tinggi (0,417 vs 0,372).** `k = 2`
+- **`k = 4`, walaupun silhouette `k = 2` lebih tinggi (0,417 vs 0,371).** `k = 2`
   hanya memisahkan pelanggan lama vs baru; dua kelompok berisiko dengan kebutuhan
   berbeda (baru & hemat vs mapan & boros) malah digabung. Elbow paling jelas di 4,
-  dan silhouette 0,372 masih tergolong struktur wajar.
+  dan silhouette 0,371 masih tergolong struktur wajar.
 - **Hanya 5 fitur, bukan one-hot semua kategori.** Kalau 15 kolom teks di-one-hot,
   jarak didominasi puluhan kolom 0/1 dan segmen hanya mencerminkan "punya layanan X".
   Layanan diringkas jadi `num_services`; `Contract` dijadikan ordinal karena
@@ -176,4 +177,5 @@ Cara memakai keduanya:
 ## Teknologi
 
 pandas 3 · numpy · matplotlib · seaborn (notebook) · scikit-learn (K-Means, PCA,
-metrik) · joblib (artefak) · **streamlit** (dashboard)
+metrik) · joblib (artefak) · **streamlit** (dashboard) · **plotly** (grafik
+interaktif)

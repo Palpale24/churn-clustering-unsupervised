@@ -12,7 +12,8 @@ Dashboard ini hanya membaca artefak hasil notebook:
 
 Tidak ada training ulang di sini. Kalau segmen berubah, jalankan ulang notebook 05-06.
 
-Susunan tab mengikuti alur berpikir audiens non-teknis:
+Semua grafik memakai Plotly: hover untuk detail, klik legenda untuk menyembunyikan
+segmen, dan drag untuk zoom. Susunan tab mengikuti alur berpikir audiens non-teknis:
 Ringkasan (jawabannya) -> Profil (kenapa begitu) -> Cari Segmen (alat) ->
 Metode (boleh dipercaya?) -> Data.
 """
@@ -21,7 +22,6 @@ from pathlib import Path
 import sys
 
 import joblib
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -47,6 +47,13 @@ MODEL = BASE / "models" / "churn_segments.joblib"
 
 # Warna mengikuti peringkat risiko (aman untuk buta warna, Okabe-Ito).
 PALET = ["#D55E00", "#E69F00", "#0072B2", "#009E73"]
+
+PLOTLY_CONFIG = {
+    "displaylogo": False,
+    "responsive": True,
+    "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d"],
+    "toImageButtonOptions": {"filename": "segmentasi-churn", "scale": 2},
+}
 
 
 @st.cache_resource
@@ -74,6 +81,12 @@ def muat_data():
 @st.cache_data
 def koordinat_pca():
     return bundle["pca"].transform(feat["X_scaled"])
+
+
+@st.cache_data
+def pusat_pca():
+    pusat = bundle["model"].cluster_centers_
+    return bundle["pca"].transform(pd.DataFrame(pusat, columns=FITUR))
 
 
 @st.cache_data
@@ -115,9 +128,10 @@ churn_global = df["Churn"].mean()
 variansi = bundle["pca"].explained_variance_ratio_
 
 
-def tampilkan(fig):
-    st.pyplot(fig)
-    plt.close(fig)
+def tampilkan(fig, alt: str = ""):
+    """Render grafik Plotly dengan pengaturan modebar yang sama di semua tab."""
+    st.plotly_chart(fig, width="stretch", theme="streamlit",
+                    config=PLOTLY_CONFIG, alt=alt)
 
 
 # ---------------------------------------------------------------------------
@@ -153,7 +167,8 @@ st.caption(
     f"tetapi menyumbang "
     f"**{charts.persen(segmen_berisiko['porsi_churn'].sum())} dari seluruh churn** "
     f"dan {charts.persen(porsi_mrr[segmen_berisiko.index].sum())} nilai tagihan "
-    "yang hilang setiap bulan."
+    "yang hilang setiap bulan. Arahkan kursor ke grafik untuk detail; klik legenda "
+    "untuk menyembunyikan segmen."
 )
 
 tab_ringkas, tab_profil, tab_cari, tab_metode, tab_data = st.tabs(
@@ -182,30 +197,49 @@ with tab_ringkas:
 
     kiri, kanan = st.columns([1.15, 1], gap="large")
     with kiri:
-        st.markdown("**Peta risiko — mana yang paling mendesak?**")
-        tampilkan(charts.peta_risiko(profil, URUT, WARNA, churn_global))
+        kepala, opsi = st.columns([1.6, 1])
+        kepala.markdown("**Peta risiko — mana yang paling mendesak?**")
+        ukuran = opsi.radio(
+            "Ukuran lingkaran", ["Jumlah churner", "Nilai tagihan"],
+            horizontal=True, label_visibility="collapsed",
+            help="Pilih apakah besar lingkaran mewakili jumlah orang atau nilai uang",
+        )
+        tampilkan(
+            charts.peta_risiko(profil, URUT, WARNA, churn_global, mrr,
+                               ukuran="tagihan" if ukuran == "Nilai tagihan" else "churner"),
+            alt="Peta risiko segmen: sumbu mendatar porsi pelanggan, sumbu tegak churn rate",
+        )
         st.caption(
             "Sumbu mendatar = besar segmen, sumbu tegak = risiko per orang, "
-            "ukuran lingkaran = jumlah pelanggan yang benar-benar churn. "
-            "Segmen di kanan atas = risiko tinggi **dan** jumlah besar."
+            "ukuran lingkaran mengikuti pilihan di atas. Segmen di kanan atas = "
+            "risiko tinggi **dan** jumlah besar. Arahkan kursor ke lingkaran "
+            "untuk angka lengkap; klik nama segmen di grafik lain untuk "
+            "membandingkan."
         )
     with kanan:
         st.markdown("**Churn rate per segmen**")
-        tampilkan(charts.churn_rate(profil, URUT, WARNA, churn_global))
+        tampilkan(
+            charts.churn_rate(profil, URUT, WARNA, churn_global),
+            alt="Diagram batang churn rate tiap segmen beserta selang kepercayaan 95%",
+        )
         st.caption(
-            "Angka di ujung batang = churn rate; angka dalam tanda kurung di sumbu "
-            "tegak = jumlah pelanggan yang benar-benar churn. Garis tegak tipis = "
+            "Angka di ujung kanan batang = churn rate; angka dalam tanda kurung di "
+            "sumbu tegak = jumlah pelanggan di segmen itu. Garis tegak tipis = "
             "selang kepercayaan 95% — kalau selang dua segmen berdekatan, jangan "
             "dianggap berbeda nyata."
         )
 
     st.divider()
     st.markdown("**Churn dalam jumlah orang vs dalam jumlah uang**")
-    tampilkan(charts.porsi_nilai(profil, porsi_mrr, URUT, mrr.sum()))
+    tampilkan(
+        charts.porsi_nilai(profil, mrr, URUT),
+        alt="Perbandingan porsi jumlah churner dan porsi nilai tagihan per segmen",
+    )
     st.caption(
-        "Tagihan bulanan pelanggan yang sudah churn, dihitung pada harga terakhir "
-        "mereka. Segmen yang batang birunya lebih panjang dari batang abu-abu "
-        "berarti pelanggannya lebih mahal daripada rata-rata."
+        f"Tagihan bulanan pelanggan yang sudah churn, dihitung pada harga terakhir "
+        f"mereka — totalnya **${charts.angka(mrr.sum())} per bulan**. Segmen yang "
+        "batang birunya lebih panjang dari batang abu-abu berarti pelanggannya lebih "
+        "mahal daripada rata-rata."
     )
 
     st.divider()
@@ -246,7 +280,7 @@ with tab_profil:
     st.caption(
         "Angka di dalam sel adalah nilai rata-rata segmen; warnanya menunjukkan "
         "posisi dibanding rata-rata seluruh pelanggan. Merah = di atas rata-rata, "
-        "biru = di bawah rata-rata."
+        "biru = di bawah rata-rata. Arahkan kursor ke sel untuk nilai z-nya."
     )
 
     baris_heatmap = [
@@ -289,7 +323,10 @@ with tab_profil:
             "fmt": lambda v: charts.angka(v, 1) + "%",
         },
     ]
-    tampilkan(charts.heatmap_profil(baris_heatmap, URUT))
+    tampilkan(
+        charts.heatmap_profil(baris_heatmap, URUT),
+        alt="Heatmap lima fitur clustering per segmen, diwarnai berdasarkan simpangan dari rata-rata",
+    )
     st.caption(
         "Lima angka inilah yang dipakai K-Means untuk mengelompokkan — bukan churn. "
         "Perhatikan bahwa arah 'baik-buruk' tiap baris berbeda: tenure merah berarti "
@@ -298,19 +335,34 @@ with tab_profil:
     )
 
     st.divider()
-    st.markdown("**Sebaran tenure dan tagihan — bukan hanya rata-rata**")
-    tampilkan(charts.distribusi(Xr, labels, sid, URUT, WARNA))
+    kiri, kanan = st.columns([2, 1], gap="large")
+    kiri.markdown("**Sebaran fitur — bukan hanya rata-rata**")
+    pilihan_fitur = kanan.selectbox(
+        "Fitur",
+        ["tenure", "MonthlyCharges", "TotalCharges", "num_services"],
+        index=0,
+        format_func=lambda k: charts.LABEL_FITUR[k],
+        help="Ganti fitur untuk melihat sebaran tiap segmen",
+    )
+    tampilkan(
+        charts.distribusi(Xr, labels, sid, URUT, WARNA, kolom=pilihan_fitur),
+        alt="Boxplot sebaran fitur per segmen",
+    )
     st.caption(
-        "Kotak = 50% pelanggan di tengah, garis gelap = median. Rata-rata bisa "
+        "Kotak = 50% pelanggan di tengah, garis di dalamnya = median. Rata-rata bisa "
         "menipu: segmen yang 'baru' terlihat dari seluruh kotaknya yang menempel di "
-        "kiri, bukan dari satu angka."
+        "kiri, bukan dari satu angka. Klik nama segmen di legenda untuk menyembunyikan "
+        "yang lain."
     )
 
     st.divider()
     st.markdown("**Komposisi layanan — dasar untuk memilih tawaran**")
     for kolom in ["Contract", "InternetService", "PaymentMethod"]:
         st.markdown(f"*{charts.LABEL_KOLOM[kolom]}*")
-        tampilkan(charts.komposisi(df, URUT, kolom))
+        tampilkan(
+            charts.komposisi(df, URUT, kolom),
+            alt=f"Komposisi {charts.LABEL_KOLOM[kolom].lower()} per segmen",
+        )
     st.caption(
         "Kategori tidak dipakai menghitung jarak antar pelanggan; grafik ini untuk "
         "menafsirkan segmen dan memilih tindakan (mis. dorong kontrak tahunan di "
@@ -318,7 +370,7 @@ with tab_profil:
     )
 
 # ---------------------------------------------------------------------------
-# Tab 3 — Cari segmen
+# Tab 3 — Cari segmen (langsung bereaksi, tanpa tombol)
 # ---------------------------------------------------------------------------
 def prediksi(tenure: int, monthly: float, layanan: int, kontrak: str):
     """Petakan input ke ruang cluster yang sama, lalu cari segmen terdekat."""
@@ -339,8 +391,8 @@ def prediksi(tenure: int, monthly: float, layanan: int, kontrak: str):
 with tab_cari:
     st.subheader("Profil pelanggan")
     st.caption(
-        "Masukkan ciri pelanggan. Model mencari segmen dengan profil paling mirip — "
-        "bukan memprediksi churn per orang, dan tidak menghitung skor risiko individu."
+        "Geser nilai di bawah — hasilnya berubah langsung. Model mencari segmen "
+        "dengan profil paling mirip, bukan memprediksi churn per orang."
     )
 
     c1, c2, c3, c4 = st.columns(4)
@@ -359,88 +411,82 @@ with tab_cari:
         "pelanggan. Karena itu menaikkan tagihan memengaruhi dua fitur sekaligus."
     )
 
-    if st.button("Cari segmen", type="primary"):
-        segmen, titik, jarak = prediksi(tenure, monthly, layanan, kontrak)
-        st.session_state["hasil"] = {
-            "segmen": segmen,
-            "titik": titik,
-            "jarak": jarak,
-            "input": (tenure, monthly, layanan, kontrak),
-        }
+    segmen, titik, jarak = prediksi(tenure, monthly, layanan, kontrak)
+    row = profil.loc[segmen]
+    terdekat = float(np.min(jarak))
+    ambang = ambang_jarak()
 
-    hasil = st.session_state.get("hasil")
-    if hasil:
-        segmen = hasil["segmen"]
-        jarak = hasil["jarak"]
-        row = profil.loc[segmen]
-        terdekat = float(np.min(jarak))
-        ambang = ambang_jarak()
+    st.divider()
+    a, b, c, d = st.columns([1.2, 1, 1, 1])
+    a.metric("Segmen terdekat", segmen)
+    b.metric("Churn rate segmen", charts.persen(row["churn_rate"]))
+    c.metric("Ukuran segmen", f"{charts.angka(row['jumlah'])} pelanggan")
+    d.metric("Lift", f"{charts.angka(row['lift'], 2)}×",
+             help="Berapa kali lebih sering churn dibanding rata-rata")
 
-        st.divider()
-        a, b, c, d = st.columns([1.2, 1, 1, 1])
-        a.metric("Segmen terdekat", segmen)
-        b.metric("Churn rate segmen", charts.persen(row["churn_rate"]))
-        c.metric("Ukuran segmen", f"{charts.angka(row['jumlah'])} pelanggan")
-        d.metric("Lift", f"{charts.angka(row['lift'], 2)}×",
-                 help="Berapa kali lebih sering churn dibanding rata-rata")
-
-        if row["lift"] > 1:
-            st.warning(
-                f"Di atas rata-rata: {charts.persen(row['churn_rate'])} vs "
-                f"{charts.persen(churn_global)}. Masuk prioritas retensi."
-            )
-        else:
-            st.success(
-                f"Di bawah rata-rata: {charts.persen(row['churn_rate'])} vs "
-                f"{charts.persen(churn_global)}. Tidak perlu intervensi agresif."
-            )
-
-        if terdekat > ambang:
-            st.error(
-                f"Profil ini **tidak mirip segmen mana pun** (jarak {charts.angka(terdekat, 2)}, "
-                f"batas wajar {charts.angka(ambang, 2)}). Anggap hasil ini tebakan "
-                "terdekat, bukan pengelompokan yang yakin."
-            )
-        else:
-            st.caption(
-                f"Jarak ke pusat segmen {charts.angka(terdekat, 2)} — masih dalam "
-                f"batas wajar {charts.angka(ambang, 2)} (95% pelanggan asli lebih dekat)."
-            )
-
-        st.markdown(f"**Ciri khas:** {info[sid[segmen]]['deskripsi']}")
-
-        kiri, kanan = st.columns([1.1, 1], gap="large")
-        with kiri:
-            st.markdown("**Posisi di antara empat segmen (PCA)**")
-            titik_2d = bundle["pca"].transform(
-                pd.DataFrame([hasil["titik"]], columns=FITUR))[0]
-            tampilkan(charts.pca_scatter(
-                koordinat_pca(), labels, sid, URUT, WARNA, variansi,
-                titik=titik_2d,
-            ))
-            st.caption(
-                "Bintang hitam = pelanggan yang Anda masukkan. PCA hanya untuk "
-                "menggambar; pengelompokan dihitung di 5 dimensi, bukan 2."
-            )
-        with kanan:
-            st.markdown("**Seberapa dekat ke tiap segmen?**")
-            tampilkan(charts.jarak_centroid(
-                [nama[i] for i in range(len(nama))], jarak, WARNA, ambang))
-            st.caption(
-                "Makin pendek batang, makin mirip. Kalau semua batang panjang, "
-                "profil ini di luar pengalaman data."
-            )
-
-        st.markdown("**Rekomendasi**")
-        for saran in info[sid[segmen]]["rekomendasi"]:
-            st.write(f"- {saran}")
-
-        t, m, l, k = hasil["input"]
-        st.caption(
-            f"Hasil untuk input terakhir: tenure {t} bulan, ${charts.angka(m)}/bulan, "
-            f"{l} layanan, kontrak {k}. Segmentasi bersifat deskriptif — churn rate "
-            "adalah rata-rata kelompok, bukan ramalan untuk individu ini."
+    if row["lift"] > 1:
+        st.warning(
+            f"Di atas rata-rata: {charts.persen(row['churn_rate'])} vs "
+            f"{charts.persen(churn_global)}. Masuk prioritas retensi."
         )
+    else:
+        st.success(
+            f"Di bawah rata-rata: {charts.persen(row['churn_rate'])} vs "
+            f"{charts.persen(churn_global)}. Tidak perlu intervensi agresif."
+        )
+
+    if terdekat > ambang:
+        st.error(
+            f"Profil ini **tidak mirip segmen mana pun** (jarak {charts.angka(terdekat, 2)}, "
+            f"batas wajar {charts.angka(ambang, 2)}). Anggap hasil ini tebakan "
+            "terdekat, bukan pengelompokan yang yakin."
+        )
+    else:
+        st.caption(
+            f"Jarak ke pusat segmen {charts.angka(terdekat, 2)} — masih dalam "
+            f"batas wajar {charts.angka(ambang, 2)} (95% pelanggan asli lebih dekat)."
+        )
+
+    st.markdown(f"**Ciri khas:** {info[sid[segmen]]['deskripsi']}")
+
+    kiri, kanan = st.columns([1.1, 1], gap="large")
+    with kiri:
+        st.markdown("**Posisi di antara empat segmen (PCA)**")
+        titik_2d = bundle["pca"].transform(
+            pd.DataFrame([titik], columns=FITUR))[0]
+        tampilkan(
+            charts.pca_dengan_pusat(koordinat_pca(), pusat_pca(), labels, sid,
+                                    URUT, WARNA, variansi, titik=titik_2d),
+            alt="Sebaran pelanggan dalam dua komponen utama, tanda X pusat segmen, bintang input pengguna",
+        )
+        st.caption(
+            "Bintang hitam = pelanggan yang Anda masukkan, tanda X = pusat tiap "
+            "segmen. PCA hanya untuk menggambar; pengelompokan dihitung di 5 "
+            "dimensi, bukan 2. Titik yang jauh dari semua pusat berarti profilnya "
+            "tidak biasa."
+        )
+    with kanan:
+        st.markdown("**Seberapa dekat ke tiap segmen?**")
+        tampilkan(
+            charts.jarak_centroid([nama[i] for i in range(len(nama))], jarak, WARNA,
+                                  ambang, terpilih=segmen),
+            alt="Jarak profil input ke pusat tiap segmen",
+        )
+        st.caption(
+            "Makin pendek batang, makin mirip; batang segmen terpilih ditebalkan. "
+            "Kalau semua batang panjang, profil ini di luar pengalaman data."
+        )
+
+    st.markdown("**Rekomendasi**")
+    for saran in info[sid[segmen]]["rekomendasi"]:
+        st.write(f"- {saran}")
+
+    st.caption(
+        f"Hasil untuk input saat ini: tenure {tenure} bulan, "
+        f"${charts.angka(monthly)}/bulan, {layanan} layanan, kontrak {kontrak}. "
+        "Segmentasi bersifat deskriptif — churn rate adalah rata-rata kelompok, "
+        "bukan ramalan untuk individu ini."
+    )
 
 # ---------------------------------------------------------------------------
 # Tab 4 — Metode & kualitas
@@ -466,14 +512,17 @@ with tab_metode:
               help="Rendah itu wajar: cluster tidak meniru label per orang")
     m6.metric("ARI tanpa TotalCharges", f"{metrik['ari_tanpa_total']:.3f}",
               help="Pembagian tetap mirip walau satu fitur dibuang")
-    m7.metric("Silhouette", "in-sample",
-              help="Dihitung pada data yang sama, jadi cenderung optimistis")
+    m7.metric("Data uji", "tidak ada",
+              help="Semua metrik dihitung pada data yang membentuk segmen (in-sample), jadi cenderung optimistis")
     m8.metric("Stabilitas antar seed", f"{min(v for _, v in uji_stabilitas()):.3f}",
               help="ARI terendah dari empat seed berbeda")
 
     st.divider()
     st.markdown("**Kenapa k=4, padahal silhouette tertinggi di k=2?**")
-    tampilkan(charts.elbow(bundle["tabel_k"], metrik["k"]))
+    tampilkan(
+        charts.elbow(bundle["tabel_k"], metrik["k"]),
+        alt="Grafik elbow dan silhouette terhadap jumlah segmen, dengan penanda k=2 dan k=4",
+    )
     st.caption(
         f"Silhouette memang memuncak di k={int(bundle['tabel_k']['silhouette'].idxmax())}, "
         "tetapi pembagian itu hanya memisahkan pelanggan lama vs baru dan "
@@ -483,7 +532,10 @@ with tab_metode:
 
     st.divider()
     st.markdown("**Apakah cluster ini kebetulan?**")
-    tampilkan(charts.stabilitas(uji_stabilitas()))
+    tampilkan(
+        charts.stabilitas(uji_stabilitas()),
+        alt="Tingkat kesamaan pembagian segmen untuk empat seed berbeda",
+    )
     st.caption(
         "Model dilatih ulang dengan empat seed berbeda. ARI hampir 1,000 berarti "
         "pembagian segmennya sama — bukan hasil kebetulan satu inisialisasi."
@@ -519,7 +571,9 @@ with tab_metode:
             "seluruhnya ditentukan total tagihan.\n"
             "- **Tanpa train/test split** — tidak ada label yang dipelajari, semua "
             "pelanggan memang membentuk segmen.\n"
-            "- **Churn hanya untuk validasi**, dibaca setelah segmen jadi."
+            "- **Churn hanya untuk validasi**, dibaca setelah segmen jadi.\n"
+            "- **Grafik memakai Plotly** supaya bisa di-zoom, difilter lewat legenda, "
+            "dan menampilkan detail saat kursor diarahkan."
         )
 
 # ---------------------------------------------------------------------------
