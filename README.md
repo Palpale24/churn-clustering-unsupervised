@@ -1,5 +1,7 @@
 # Churn Telco — Segmentasi Pelanggan (Machine Learning Unsupervised)
 
+https://churn-clustering-unsupervised-dhaval.streamlit.app/
+
 Project ini memakai dataset **yang sama** dengan project supervised: Telco Customer
 Churn, 7.043 pelanggan, 21 kolom. Bedanya ada di pertanyaannya.
 
