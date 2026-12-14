@@ -128,8 +128,38 @@ dan dibagi simpangan baku. Notebook 06 dijalankan ulang sampai selesai.
    0 exception, tombol "Cari segmen" bekerja.
 6. Ekspor HTML dibuat untuk semua notebook di `notebooks/html/`.
 
-## Opsi lanjutan (belum dikerjakan)
+## Perombakan dashboard (14 Des 2026)
 
+Dashboard awal hanya punya 3 grafik, semuanya di tab kedua. Tiga masalah utama
+yang diperbaiki:
+
+1. **Tidak ada bukti "kenapa segmen ini berbeda".** Heatmap profil fitur
+   (z-score + nilai asli) dan boxplot tenure/tagihan dipindah dari notebook 06
+   ke dashboard, plus komposisi kontrak/internet/pembayaran.
+2. **Urutan tab salah untuk audiens non-teknis.** Form interaktif muncul
+   pertama, insight tersembunyi di tab kedua. Sekarang: Ringkasan → Profil →
+   Cari Segmen → Metode → Data.
+3. **Beberapa elemen menyesatkan.** `st.progress(churn_rate/0,5)` diganti kartu
+   metrik; grouped bar "porsi pelanggan vs porsi churn" diganti peta risiko
+   (bubble) + kolom lift; angka hardcoded ("2 dari 4", "59,4%/88,1%") diganti
+   hitungan runtime dari `bundle["validasi"]`.
+
+Tambahan: MRR berisiko per segmen ($139.131/bulan, 55,2% di Boros Bulanan),
+jarak profil ke pusat segmen + peringatan bila di luar jangkauan data
+(persentil 95 = 1,84), selang kepercayaan 95% pada churn rate, bukti pemilihan
+k (elbow + silhouette + stabilitas antar seed), dan daftar keterbatasan.
+
+Semua grafik dipindah ke `app/charts.py` (tanpa import streamlit) supaya bisa
+dirender ke PNG dan diperiksa terpisah dari server. Angka memakai format
+Indonesia; setiap grafik memakai `layout="constrained"` agar label tidak
+terpotong.
+
+Verifikasi: `AppTest` 0 exception (termasuk klik tombol dan input ekstrem
+tenure 0 / $130 / 8 layanan yang memunculkan peringatan "tidak mirip segmen
+mana pun"), 11 grafik dirender ke PNG dan diperiksa manual, server headless
+kembali `healthz 200`.
+
+## Opsi lanjutan (belum dikerjakan)
 - [ ] Bandingkan dengan Gaussian Mixture Model (soft clustering, probabilitas segmen)
 - [ ] Uji stabilitas pada potongan data per tahun
 - [ ] Tambahkan analisis nilai pelanggan (CLV) per segmen

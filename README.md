@@ -50,7 +50,7 @@ Tiga insight utama:
 | 4 | `notebooks/04_eda_clustering.ipynb` | Sebaran fitur, korelasi, struktur alami, konteks kategori |
 | 5 | `notebooks/05_clustering.ipynb` | Elbow + silhouette, bandingkan K-Means/Agglomerative/DBSCAN, stabilitas, PCA, validasi churn |
 | 6 | `notebooks/06_profiling_segmen.ipynb` | Profil & nama segmen, komposisi kategori, peta risiko, rekomendasi |
-| 7 | `app/app.py` | Dashboard Streamlit: cari segmen, profil segmen, jelajah data |
+| 7 | `app/app.py` + `app/charts.py` | Dashboard Streamlit: 5 tab (ringkasan, profil, cari segmen, metode, data) |
 
 ## Struktur
 
@@ -90,11 +90,25 @@ python -c "import pandas, sklearn, streamlit; print('siap')"
 streamlit run app/app.py
 
 # Atau klik dua kali run_dashboard.bat (Windows)
-# Browser akan terbuka otomatis karena headless = false di .streamlit/config.toml
+# Config memakai headless = true (syarat deploy); run_dashboard.bat membuka
+# browser sendiri setelah 5 detik. Tanpa .bat: buka http://localhost:8501
 ```
 
 Dashboard membaca `models/churn_segments.joblib`. Kalau nama segmen belum ada,
 jalankan notebook 06 lebih dulu.
+
+Isi dashboard, berurutan sesuai alur berpikir audiens non-teknis:
+
+| Tab | Isi |
+|---|---|
+| **Ringkasan** | 4 kartu segmen, peta risiko (porsi pelanggan × churn rate), churn rate + selang kepercayaan, churn dalam jumlah orang vs jumlah uang, tabel lift |
+| **Profil Segmen** | heatmap 5 fitur (z-score, anotasi nilai asli), boxplot tenure & tagihan, komposisi kontrak/internet/pembayaran |
+| **Cari Segmen** | form profil, posisi pelanggan di peta PCA, jarak ke 4 pusat segmen + peringatan bila profil di luar pengalaman data |
+| **Metode** | elbow + silhouette (kenapa k=4, bukan k=2), uji stabilitas antar seed, daftar keterbatasan |
+| **Data** | grid data + unduh CSV |
+
+Semua grafik dibuat di `app/charts.py` (tanpa Streamlit) supaya bisa dirender
+dan diuji terpisah.
 
 ## Keputusan penting (kenapa begitu)
 
@@ -112,7 +126,7 @@ jalankan notebook 06 lebih dulu.
   data leakage. Semua pelanggan memang harus ikut membentuk segmen.
 - **`StandardScaler` wajib.** `TotalCharges` punya simpangan baku 2.269, sementara
   `Contract_ord` 0,8. Tanpa scaling, jarak hampir seluruhnya ditentukan total tagihan.
-- **K-Means, bukan DBSCAN.** Data tersebar merata; DBSCAN menandai 31–329 pelanggan
+- **K-Means, bukan DBSCAN.** Data tersebar merata; DBSCAN menandai 4–329 pelanggan
   sebagai noise dan silhouette-nya lebih rendah (0,21–0,27).
 - **`TotalCharges` dipertahankan meski berkorelasi dengan `tenure` (0,83).** Diuji
   ulang tanpa fitur itu: ARI 0,83 → hasil tidak rapuh, jadi informasi nilai pelanggan
@@ -154,8 +168,9 @@ Cara memakai keduanya:
 3. Artefak dapat dimuat ulang: `churn_features.joblib`, `churn_segments.joblib` berisi
    model, scaler, PCA, metrik, profil, nama, dan rekomendasi.
 4. Stabilitas cluster diuji dengan 4 random seed (ARI 0,997–1,000).
-5. Dashboard diuji headless dengan `streamlit.testing.v1.AppTest`: 3 tab tampil,
-   0 exception, tombol "Cari segmen" bekerja.
+5. Dashboard diuji headless dengan `streamlit.testing.v1.AppTest`: 5 tab tampil,
+   0 exception, tombol "Cari segmen" bekerja (termasuk kasus input di luar
+   jangkauan data yang memunculkan peringatan).
 6. Ekspor HTML tersedia di `notebooks/html/` untuk dibaca tanpa Jupyter.
 
 ## Teknologi
